@@ -2,8 +2,9 @@
 // Daten auf dem Handy: IndexedDB „nachtraege_mobil“ (Fotos sind groß), Einstellungen in localStorage „ntm_lokal“.
 // Dropbox: gleiche Dropbox-App wie Fremdfirmen/Stundenzettel (App-Ordner), aber eigener Unterordner /nachtraege und eigene Anmeldung.
 'use strict';
-const APP_VERSION = 1;
+const APP_VERSION = 2;
 const $ = (id) => document.getElementById(id);
+function dbxArg(o){return JSON.stringify(o).replace(/[\u007f-\uffff]/g,c=>'\\u'+('000'+c.charCodeAt(0).toString(16)).slice(-4));}
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 const heute = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
@@ -202,7 +203,7 @@ async function senden() {
   try {
     const name = (n.sent && n.sent.name) || dateiName(n), t = Date.now();
     const daten = { app: 'NachtraegeMobil', version: 1, gesendet: new Date(t).toISOString(), nachtrag: Object.assign({}, n, { sent: undefined, uebernommen: undefined }) };
-    const r = await dbxAufruf('https://content.dropboxapi.com/2/files/upload', { 'Dropbox-API-Arg': JSON.stringify({ path: ORDNER + '/' + name, mode: 'overwrite', mute: true }), 'Content-Type': 'application/octet-stream' }, new TextEncoder().encode(JSON.stringify(daten)));
+    const r = await dbxAufruf('https://content.dropboxapi.com/2/files/upload', { 'Dropbox-API-Arg': dbxArg({ path: ORDNER + '/' + name, mode: 'overwrite', mute: true }), 'Content-Type': 'application/octet-stream' }, new TextEncoder().encode(JSON.stringify(daten)));
     if (!r.ok) throw new Error('Hochladen nicht möglich');
     n.sent = { t, name }; if (n.updated > t) n.updated = t; await speichereNT(n);
     if (navigator.vibrate) navigator.vibrate(15);
@@ -228,7 +229,7 @@ async function pruefeUebernommen() {
   } catch (e) { /* still – beim nächsten Öffnen wieder */ } finally { pruefLaeuft = false; }
 }
 async function ladeProjekte() {
-  try { const r = await dbxAufruf('https://content.dropboxapi.com/2/files/download', { 'Dropbox-API-Arg': JSON.stringify({ path: ORDNER + '/projekte.json' }) });
+  try { const r = await dbxAufruf('https://content.dropboxapi.com/2/files/download', { 'Dropbox-API-Arg': dbxArg({ path: ORDNER + '/projekte.json' }) });
     if (!r.ok) return; const j = JSON.parse(r.text); if (Array.isArray(j.projekte)) { projekte = j.projekte; localStorage.setItem('ntm_projekte', JSON.stringify(projekte)); } } catch (e) {}
 }
 
